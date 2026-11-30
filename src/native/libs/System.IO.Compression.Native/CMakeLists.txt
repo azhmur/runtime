@@ -45,6 +45,14 @@ set(NATIVECOMPRESSION_SOURCES
     pal_zlib.c
 )
 
+if (NOT CLR_CMAKE_TARGET_BROWSER)
+    list(APPEND NATIVECOMPRESSION_SOURCES pal_zstd.c)
+    include_directories(../Common)
+    if (CLR_CMAKE_USE_SYSTEM_ZSTD)
+        set_source_files_properties(pal_zstd.c PROPERTIES COMPILE_DEFINITIONS USE_SYSTEM_ZSTD)
+    endif()
+endif()
+
 if (CLR_CMAKE_TARGET_WIN32 AND NOT CLR_CMAKE_TARGET_ARCH_I386)
     list(APPEND NATIVECOMPRESSION_SOURCES "zlib_allocator_win.c")
 endif()

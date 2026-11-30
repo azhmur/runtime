@@ -15,6 +15,7 @@
 #define ZSTD_STATIC_LINKING_ONLY
 #include <zstd.h>
 #include <zdict.h>
+#include "pal_zstd.h"
 #endif // !TARGET_BROWSER
 
 static const Entry s_compressionNative[] =
@@ -77,6 +78,7 @@ static const Entry s_compressionNative[] =
     DllImportEntry(ZSTD_CCtx_refPrefix)
     DllImportEntry(ZSTD_CCtx_setPledgedSrcSize)
     DllImportEntry(ZDICT_trainFromBuffer)
+    DllImportEntry(CompressionNative_ZstdTrainDictionary)
 #endif // !TARGET_BROWSER
 };
 
