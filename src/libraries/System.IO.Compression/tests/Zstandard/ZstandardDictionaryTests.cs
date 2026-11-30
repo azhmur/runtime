@@ -141,8 +141,12 @@ namespace System.IO.Compression
             Assert.Throws<ArgumentException>("sampleLengths", () => ZstandardDictionary.Train(samples, new int[] { -1, 1, 1, 1, 1, 1, 102 }, 256));
         }
 
-        [Fact]
-        public void Train_ValidSamples_Succeeds()
+        [Theory]
+        [InlineData(null)]
+        [InlineData(-1)]
+        [InlineData(0)]
+        [InlineData(9)]
+        public void Train_ValidSamples_RoundTrips(int? quality)
         {
             int sampleCount = 200;
             int sampleSize = 100;
@@ -156,9 +160,34 @@ namespace System.IO.Compression
             int[] sampleLengths = Enumerable.Repeat(sampleSize, sampleCount).ToArray();
             int maxDictionarySize = 256;
 
-            byte[] dictionaryData = ZstandardDictionary.Train(samples, sampleLengths, maxDictionarySize);
+            byte[] dictionaryData = quality.HasValue
+                ? ZstandardDictionary.Train(samples, sampleLengths, maxDictionarySize, quality.Value)
+                : ZstandardDictionary.Train(samples, sampleLengths, maxDictionarySize);
 
             Assert.InRange(dictionaryData.Length, 1, maxDictionarySize);
+
+            using ZstandardDictionary dictionary = ZstandardDictionary.Create(dictionaryData, quality.GetValueOrDefault());
+            using MemoryStream compressed = new();
+            using (ZstandardStream encoder = new(compressed, CompressionMode.Compress, dictionary, leaveOpen: true))
+            {
+                encoder.Write(samples);
+            }
+
+            compressed.Position = 0;
+            using ZstandardStream decoder = new(compressed, CompressionMode.Decompress, dictionary);
+            using MemoryStream restored = new();
+            decoder.CopyTo(restored);
+            Assert.Equal(samples, restored.ToArray());
+        }
+
+        [Theory]
+        [InlineData(int.MinValue)]
+        [InlineData(int.MaxValue)]
+        public void Train_InvalidQuality_ThrowsArgumentOutOfRangeException(int quality)
+        {
+            byte[] samples = new byte[50];
+            int[] sampleLengths = [10, 10, 10, 10, 10];
+            Assert.Throws<ArgumentOutOfRangeException>("quality", () => ZstandardDictionary.Train(samples, sampleLengths, 256, quality));
         }
     }
 }

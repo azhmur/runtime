@@ -97,7 +97,31 @@ namespace System.IO.Compression
         /// </code>
         /// </example>
         public static byte[] Train(ReadOnlySpan<byte> samples, ReadOnlySpan<int> sampleLengths, int maxDictionarySize)
+            => Train(samples, sampleLengths, maxDictionarySize, quality: 0);
+
+        /// <summary>Trains Zstandard dictionary data using the provided samples and compression quality.</summary>
+        /// <param name="samples">All training samples concatenated in one large buffer.</param>
+        /// <param name="sampleLengths">The lengths of the individual samples. The sum of these lengths must equal the length of <paramref name="samples"/>. Minimum of 5 samples is required.</param>
+        /// <param name="maxDictionarySize">The maximum size of the dictionary to create.</param>
+        /// <param name="quality">The compression quality for which to optimize the dictionary, or zero to use the default quality.</param>
+        /// <returns>A byte array containing the trained dictionary data.</returns>
+        /// <exception cref="ArgumentException">The sample data or lengths are invalid.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="maxDictionarySize"/> is less than 256, or <paramref name="quality"/> is outside the supported range.
+        /// </exception>
+        /// <exception cref="IOException">Failed to train the dictionary.</exception>
+        /// <remarks>
+        /// Call <see cref="Create(ReadOnlySpan{byte}, int)"/> with the desired compression quality to prepare the
+        /// returned dictionary for compression or decompression. The training quality only influences dictionary construction.
+        /// </remarks>
+        public static byte[] Train(ReadOnlySpan<byte> samples, ReadOnlySpan<int> sampleLengths, int maxDictionarySize, int quality)
         {
+            if (quality != 0)
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThan(quality, ZstandardUtils.Quality_Min, nameof(quality));
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, ZstandardUtils.Quality_Max, nameof(quality));
+            }
+
             if (samples.IsEmpty)
             {
                 throw new ArgumentException(SR.ZstandardDictionary_EmptyBuffer, nameof(samples));
@@ -163,9 +187,13 @@ namespace System.IO.Compression
                     fixed (byte* dictPtr = dictionaryBuffer)
                     fixed (nuint* lengthsAsNuintPtr = &MemoryMarshal.GetReference(lengthsAsNuint))
                     {
-                        dictSize = Interop.Zstd.ZDICT_trainFromBuffer(
+                        dictSize = quality == 0
+                            ? Interop.Zstd.ZDICT_trainFromBuffer(
                                 dictPtr, (nuint)maxDictionarySize,
-                                samplesPtr, lengthsAsNuintPtr, (uint)sampleLengths.Length);
+                                samplesPtr, lengthsAsNuintPtr, (uint)sampleLengths.Length)
+                            : Interop.Zstd.CompressionNative_ZstdTrainDictionary(
+                                dictPtr, (nuint)maxDictionarySize,
+                                samplesPtr, lengthsAsNuintPtr, (uint)sampleLengths.Length, quality);
                     }
 
                     ZstandardUtils.ThrowIfError(dictSize);

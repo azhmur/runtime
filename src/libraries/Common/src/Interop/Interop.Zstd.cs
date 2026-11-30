@@ -3,6 +3,7 @@
 
 using System;
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -72,6 +73,11 @@ internal static partial class Interop
         // Dictionary training functions
         [LibraryImport(Libraries.CompressionNative)]
         internal static unsafe partial nuint ZDICT_trainFromBuffer(byte* dictBuffer, nuint dictBufferCapacity, byte* samplesBuffer, nuint* samplesSizes, uint nbSamples);
+
+        [LibraryImport(Libraries.CompressionNative)]
+        [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+        internal static unsafe partial nuint CompressionNative_ZstdTrainDictionary(
+            byte* dictBuffer, nuint dictBufferCapacity, byte* samplesBuffer, nuint* samplesSizes, uint nbSamples, int quality);
 
         // Compression functions
         [LibraryImport(Libraries.CompressionNative)]
